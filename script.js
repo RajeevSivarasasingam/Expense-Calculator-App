@@ -154,6 +154,25 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function entryRowMarkup() {
+    return '<div class="entry-row"><label class="entry-description-field">Description <span>Optional</span><input type="text" data-entry-description placeholder="e.g. Bus fare" maxlength="70" autocomplete="off"></label><label class="entry-amount-field">Amount <span>Rs.</span><input type="number" data-entry-amount min="0.01" step="0.01" placeholder="0.00" required></label><button class="remove-entry" type="button" data-remove-entry aria-label="Remove item" disabled>×</button></div>';
+  }
+  function syncEntryRows() {
+    const rows = $$('.entry-row', $('#entry-list'));
+    rows.forEach((row, index) => { const remove = $('[data-remove-entry]', row); remove.disabled = rows.length === 1; remove.setAttribute('aria-label', 'Remove item ' + (index + 1)); });
+  }
+  function addEntryRow() {
+    const template = document.createElement('template');
+    template.innerHTML = entryRowMarkup();
+    const row = template.content.firstElementChild;
+    $('#entry-list').append(row);
+    syncEntryRows();
+    $('[data-entry-description]', row).focus();
+  }
+  function resetEntryRows() {
+    $('#entry-list').innerHTML = entryRowMarkup();
+    syncEntryRows();
+  }
   function syncTransactionFields() { const category = document.getElementById("transaction-category").value; const custom = document.getElementById("custom-category"); const customField = document.getElementById("custom-category-field"); const isOther = category === "Other"; customField.hidden = !isOther; custom.required = isOther; if (!isOther) custom.value = ""; const loanField = document.getElementById("loan-contact-field"); const isLoan = category === "Loan"; loanField.hidden = !isLoan; const contact = document.getElementById("loan-contact"); contact.required = isLoan; document.getElementById("loan-contact-label").textContent = document.getElementById("transaction-type").value === "income" ? "Who gave you this loan?" : "Who received this loan payment?"; }
   document.getElementById("transaction-category").addEventListener("change", syncTransactionFields);
   function openDialog(date = selectedDate) {
@@ -164,7 +183,7 @@
     $('#transaction-type').value = 'expense';
     $$('.type-option').forEach(button => button.classList.toggle('selected', button.dataset.type === 'expense'));
     $('#transaction-dialog').showModal();
-    setTimeout(() => $('#description').focus(), 0);
+    setTimeout(() => $('[data-entry-description]').focus(), 0);
   }
   function closeDialog() { $('#transaction-dialog').close(); }
 
@@ -177,6 +196,8 @@
     if (calendarDay) { selectedDate = calendarDay.dataset.date; const selectedMonthOfDay = selectedDate.slice(0, 7); if (selectedMonthOfDay !== selectedMonth) { selectedMonth = selectedMonthOfDay; render(); } else render(); if (calendarDay.closest('#calendar-grid-full')) $('#selected-date-title').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
     const deleteButton = event.target.closest('[data-delete]');
     if (deleteButton) { const item = transactions.find(transaction => transaction.id === deleteButton.dataset.delete); if (item && window.confirm(`Delete “${item.description}”?`)) { transactions = transactions.filter(transaction => transaction.id !== item.id); save(); render(); showToast('Transaction deleted'); } }
+    const removeEntryButton = event.target.closest('[data-remove-entry]');
+    if (removeEntryButton) { const rows = $$('.entry-row', $('#entry-list')); if (rows.length > 1) { removeEntryButton.closest('.entry-row').remove(); syncEntryRows(); } }
     const typeButton = event.target.closest('.type-option');
     if (typeButton) { $('#transaction-type').value = typeButton.dataset.type; $$('.type-option').forEach(button => button.classList.toggle('selected', button === typeButton)); syncTransactionFields(); }
     const calcButton = event.target.closest('[data-key]');
@@ -197,13 +218,21 @@
   $('#close-dialog').addEventListener('click', closeDialog);
   $('#cancel-dialog').addEventListener('click', closeDialog);
   $('#transaction-dialog').addEventListener('click', event => { if (event.target === $('#transaction-dialog')) closeDialog(); });
+  $('#add-entry').addEventListener('click', addEntryRow);
+  syncEntryRows();
   $('#transaction-form').addEventListener('submit', event => {
     event.preventDefault();
-    const description = $('#description').value.trim();
-    const amount = Number($('#transaction-amount').value);
-    if (!Number.isFinite(amount) || amount <= 0) { showToast('Enter an amount above zero'); return; }
-    const item = { id: makeId(), description, amount: Math.round(amount * 100) / 100, type: $('#transaction-type').value, category: $('#transaction-category').value === 'Other' ? $('#custom-category').value.trim() : $('#transaction-category').value, counterparty: $('#transaction-category').value === 'Loan' ? $('#loan-contact').value.trim() : '', date: $('#transaction-date').value };
-    transactions.push(item); selectedMonth = item.date.slice(0, 7); selectedDate = item.date; save(); render(); closeDialog(); showToast(`${item.type === 'income' ? 'Income' : 'Expense'} saved`);
+    const entries = $$('.entry-row', $('#entry-list')).map(row => ({
+      description: $('[data-entry-description]', row).value.trim(),
+      amount: Number($('[data-entry-amount]', row).value)
+    }));
+    if (!entries.length || entries.some(entry => !Number.isFinite(entry.amount) || entry.amount <= 0)) { showToast('Enter an amount above zero for each item'); return; }
+    const type = $('#transaction-type').value;
+    const category = $('#transaction-category').value === 'Other' ? $('#custom-category').value.trim() : $('#transaction-category').value;
+    const counterparty = category === 'Loan' ? $('#loan-contact').value.trim() : '';
+    const date = $('#transaction-date').value;
+    entries.forEach(entry => transactions.push({ id: makeId(), description: entry.description, amount: Math.round(entry.amount * 100) / 100, type, category, counterparty, date }));
+    selectedMonth = date.slice(0, 7); selectedDate = date; save(); render(); closeDialog(); showToast(entries.length === 1 ? (type === 'income' ? 'Income' : 'Expense') + ' saved' : entries.length + ' transactions saved');
   });
   $('#export-csv').addEventListener('click', () => {
     const items = monthTransactions().sort((a, b) => a.date.localeCompare(b.date));
@@ -242,6 +271,9 @@
   $('#today-label').textContent = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(now).toUpperCase();
   render();
 })();
+
+
+
 
 
 

@@ -12,7 +12,7 @@ Your records are stored in this browser on this device using local storage. Use 
 
 ## Features
 
-- Daily income and expense records with categories and dates
+- Add multiple income or expense items in one save, with a shared date and category
 - Calendar markers and a selected-day transaction summary
 - Monthly income, expenses, remaining balance, and spending rate
 - Search and filter transactions by income or expense
@@ -30,4 +30,5 @@ The `client/` and `server/` folders contain the earlier React and Node.js/MongoD
 ## Privacy and backup
 
 SpendWise does not send transaction records to a server. Browser data can be lost if you clear this site's/browser storage or switch devices. Export CSV regularly if you want a separate backup.
+
 
