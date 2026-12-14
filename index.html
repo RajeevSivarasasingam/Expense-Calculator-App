@@ -1,58 +1,87 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Expense Tracker</title>
-    <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f2">
+  <meta name="description" content="A private, simple income and expense tracker that works right in your browser.">
+  <title>SpendWise — Personal finance</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h2>My Expense Tracker</h2>
-        </header>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#dashboard" aria-label="SpendWise home"><span class="brand-mark">S</span><span>spendwise</span></a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav class="main-nav">
+        <button class="nav-link active" data-view="dashboard" aria-current="page"><span class="nav-icon">⌂</span>Overview</button>
+        <button class="nav-link" data-view="calendar"><span class="nav-icon">▦</span>Calendar</button>
+        <button class="nav-link" data-view="calculator"><span class="nav-icon">＋</span>Calculator</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-note"><span class="privacy-dot"></span><div><strong>Your data stays yours</strong><small>Saved on this device</small></div></div>
+        <div class="sidebar-version">PERSONAL FINANCE · OFFLINE READY</div>
+      </div>
+    </aside>
 
-        <div class="balance-container">
-            <h4>Your Balance</h4>
-            <h1 id="balance">$0.00</h1>
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-title"><span class="eyebrow" id="today-label">PERSONAL FINANCE</span><h1 id="page-title">Overview</h1></div>
+        <div class="topbar-actions"><label class="month-picker-label" for="month-picker">MONTH</label><input id="month-picker" class="month-picker" type="month" aria-label="Choose month"><button class="button button-primary top-add" id="top-add">＋ <span>Add transaction</span></button></div>
+      </header>
+
+      <section class="view active" id="dashboard-view" aria-labelledby="page-title">
+        <div class="welcome-row"><div><h2>Your money, at a glance.</h2><p>A clear picture of what came in and what went out.</p></div><button class="button button-quiet" id="export-csv" title="Download this month's transactions as CSV">↓ <span>Export</span></button></div>
+        <div class="summary-grid">
+          <article class="summary-card balance-card"><div class="card-top"><span>MONTH-END BALANCE</span><span class="card-symbol">↗</span></div><strong id="balance">Rs. 0.00</strong><div class="card-foot"><span id="balance-caption">Income minus expenses</span></div></article>
+          <article class="summary-card"><div class="card-top"><span>TOTAL INCOME</span><span class="metric-icon income-icon">↑</span></div><strong id="income">Rs. 0.00</strong><div class="card-foot">Money received this month</div></article>
+          <article class="summary-card"><div class="card-top"><span>TOTAL EXPENSES</span><span class="metric-icon expense-icon">↓</span></div><strong id="expense">Rs. 0.00</strong><div class="card-foot">Money spent this month</div></article>
+          <article class="summary-card"><div class="card-top"><span>SPENDING RATE</span><span class="metric-icon rate-icon">%</span></div><strong id="spending-rate">0%</strong><div class="rate-track"><span id="rate-bar"></span></div><div class="card-foot">Of this month's income</div></article>
         </div>
 
-        <div class="inc-exp-container">  
-            <div>
-                <h4>Income</h4>
-                <p id="money-plus" class="money plus">+$0.00</p>
-            </div>
-            <div>
-                <h4>Expense</h4>
-                <p id="money-minus" class="money minus">-$0.00</p>
-            </div>
+        <div class="content-grid">
+          <section class="panel calendar-panel" aria-labelledby="calendar-title">
+            <div class="panel-heading"><div><h2 id="calendar-title">Monthly calendar</h2><p>Pick a day to see its activity</p></div><div class="calendar-controls"><button class="icon-button" id="prev-month" aria-label="Previous month">‹</button><span id="calendar-month-label"></span><button class="icon-button" id="next-month" aria-label="Next month">›</button></div></div>
+            <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="Monthly transaction calendar"></div>
+            <div class="calendar-legend"><span><i class="legend-dot income-dot"></i>Income</span><span><i class="legend-dot expense-dot"></i>Expense</span><span class="calendar-hint">Select a date for details</span></div>
+          </section>
+
+          <section class="panel activity-panel" aria-labelledby="activity-title">
+            <div class="panel-heading"><div><h2 id="activity-title">Recent activity</h2><p id="activity-subtitle">Your latest transactions</p></div><button class="text-button" data-view="transactions">View all <span aria-hidden="true">→</span></button></div>
+            <label class="search-box"><span aria-hidden="true">⌕</span><input type="search" id="search-input" placeholder="Search transactions" aria-label="Search transactions"><kbd>⌘ K</kbd></label>
+            <div class="filter-row" aria-label="Filter transactions"><button class="filter-chip selected" data-filter="all">All</button><button class="filter-chip" data-filter="income">Income</button><button class="filter-chip" data-filter="expense">Expenses</button></div>
+            <div id="transaction-list" class="transaction-list" aria-live="polite"></div>
+          </section>
         </div>
 
-        <h3>History</h3>
-        <ul id="list" class="list">
-            <!-- <li class="minus">
-                Cash <span>-$400</span><button class="delete-btn">x</button>
-            </li> -->
-        </ul>
+        <section class="panel trend-panel" aria-labelledby="trend-title"><div class="panel-heading"><div><h2 id="trend-title">Income &amp; expenses</h2><p>Grouped totals for the selected month</p></div><div class="trend-legend"><span><i class="legend-dot income-dot"></i>Income</span><span><i class="legend-dot expense-dot"></i>Expenses</span></div></div><div class="trend-chart" id="trend-chart" role="img" aria-label="Daily income and expense bar chart"></div></section>
+      </section>
 
-        <h3>Add new transaction</h3>
-        <form id="form">
-            <div class="form-control">
-                <label for="text">Text</label>
-                <input type="text" id="text" placeholder="Enter text..." />
-            </div>
-            <div class="form-control">
-                <label for="amount"
-                    >Amount <br />
-                    (negative - expense, positive - income)</label
-                >
-                <input type="number" id="amount" placeholder="Enter amount..." />
-            </div>
-            <button class="btn">Add Transaction</button>
-        </form>
-    </div>
+      <section class="view" id="calendar-view" aria-labelledby="calendar-page-title">
+        <div class="welcome-row"><div><h2 id="calendar-page-title">Your calendar</h2><p>See each day's income and spending. Select any date to add a record.</p></div></div>
+        <div class="panel full-calendar-panel"><div class="panel-heading"><div><h2 id="full-calendar-title">Monthly calendar</h2><p>Income and expense markers appear on recorded days</p></div><div class="calendar-controls"><button class="icon-button" id="prev-month-full" aria-label="Previous month">‹</button><span id="calendar-month-label-full"></span><button class="icon-button" id="next-month-full" aria-label="Next month">›</button></div></div><div class="calendar-grid large-calendar" id="calendar-grid-full" role="grid" aria-label="Monthly transaction calendar"></div><div class="calendar-legend"><span><i class="legend-dot income-dot"></i>Income</span><span><i class="legend-dot expense-dot"></i>Expense</span></div></div>
+        <section class="panel day-panel"><div class="panel-heading"><div><h2 id="selected-date-title">Selected day</h2><p id="selected-date-summary">Choose a day on the calendar</p></div><button class="button button-primary" id="add-for-day">＋ Add for this day</button></div><div id="day-transactions" class="transaction-list"></div></section>
+      </section>
 
-    <script src="script.js"></script>
+      <section class="view" id="calculator-view" aria-labelledby="calculator-page-title">
+        <div class="welcome-row"><div><h2 id="calculator-page-title">Quick calculators</h2><p>Work out an amount or see how your spending compares to income.</p></div></div>
+        <div class="calculator-grid">
+          <section class="panel calculator-panel"><div class="panel-heading"><div><h2>Everyday calculator</h2><p>Add, subtract, multiply, and divide</p></div><span class="calc-badge">01</span></div><div class="calc-display"><span id="calc-expression">Ready</span><output id="calc-result" aria-live="polite">0</output></div><div class="calc-keys" id="calc-keys"><button data-key="clear" class="calc-clear">AC</button><button data-key="backspace" aria-label="Backspace">⌫</button><button data-key="/" class="calc-operator">÷</button><button data-key="*" class="calc-operator">×</button><button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button><button data-key="-" class="calc-operator">−</button><button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button><button data-key="+" class="calc-operator">+</button><button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button><button data-key="equals" class="calc-equals" aria-label="Calculate">=</button><button data-key="0" class="calc-zero">0</button><button data-key=".">.</button></div></section>
+          <section class="panel calculator-panel savings-panel"><div class="panel-heading"><div><h2>Spending check</h2><p>Compare your expenses with your income</p></div><span class="calc-badge">02</span></div><div class="spending-result"><span>THIS MONTH</span><strong id="calc-month-expenses">Rs. 0.00</strong><small>Total expenses</small></div><div class="spending-result income-result"><span>THIS MONTH</span><strong id="calc-month-income">Rs. 0.00</strong><small>Total income</small></div><div class="spending-summary" id="spending-summary">Add income and expenses to see your spending check.</div><button class="button button-secondary" data-view="dashboard">Review transactions <span aria-hidden="true">→</span></button></section>
+        </div>
+        <p class="calculator-note">Calculations use the transactions recorded for the selected month. Your entries are saved in this browser.</p>
+      </section>
+
+      <section class="view" id="transactions-view" aria-labelledby="transactions-page-title">
+        <div class="welcome-row"><div><h2 id="transactions-page-title">All transactions</h2><p>Search and review your income and expenses for this month.</p></div><button class="button button-primary" id="all-add">＋ Add transaction</button></div>
+        <section class="panel"><label class="search-box full-search"><span aria-hidden="true">⌕</span><input type="search" id="all-search-input" placeholder="Search description or category" aria-label="Search all transactions"></label><div class="filter-row"><button class="filter-chip selected" data-filter="all">All</button><button class="filter-chip" data-filter="income">Income</button><button class="filter-chip" data-filter="expense">Expenses</button></div><div id="all-transaction-list" class="transaction-list"></div></section>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="transaction-dialog" id="transaction-dialog" aria-labelledby="dialog-title"><form id="transaction-form"><div class="dialog-heading"><div><span class="eyebrow">NEW RECORD</span><h2 id="dialog-title">Add transaction</h2></div><button type="button" class="icon-button dialog-close" id="close-dialog" aria-label="Close">×</button></div><div class="type-toggle" role="group" aria-label="Transaction type"><button type="button" class="type-option selected" data-type="expense">Expense</button><button type="button" class="type-option" data-type="income">Income</button></div><input type="hidden" id="transaction-type" value="expense"><label class="form-field" for="description">Description<input id="description" name="description" type="text" placeholder="e.g. Weekly groceries" maxlength="70" required autocomplete="off"></label><div class="form-row"><label class="form-field" for="transaction-amount">Amount <span>Rs.</span><input id="transaction-amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></label><label class="form-field" for="transaction-category">Category<select id="transaction-category" name="category"><option>Food</option><option>Transport</option><option>Housing</option><option>Bills</option><option>Health</option><option>Shopping</option><option>Education</option><option>Salary</option><option>Freelance</option><option>Other</option></select></label></div><label class="form-field" for="transaction-date">Date<input id="transaction-date" name="date" type="date" required></label><div class="dialog-actions"><button class="button button-quiet" type="button" id="cancel-dialog">Cancel</button><button class="button button-primary" type="submit">Save transaction</button></div></form></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="script.js"></script>
 </body>
 </html>
+
