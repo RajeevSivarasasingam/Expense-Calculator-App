@@ -26,7 +26,7 @@
         const amount = Number(item.amount);
         const date = /^\d{4}-\d{2}-\d{2}$/.test(item.date || '') ? item.date : isoToday;
         const type = item.type ? item.type : (amount < 0 ? 'expense' : 'income');
-        return { id: String(item.id ?? makeId()), description: String(item.description ?? item.text ?? 'Transaction'), amount: Math.abs(amount), type: type === 'income' ? 'income' : 'expense', category: String(item.category ?? 'Other'), date };
+        return { id: String(item.id ?? makeId()), description: String(item.description ?? item.text ?? 'Transaction'), amount: Math.abs(amount), type: type === 'income' ? 'income' : 'expense', category: String(item.category ?? 'Other'), counterparty: String(item.counterparty ?? ''), date };
       });
     } catch { return []; }
   }
@@ -39,6 +39,8 @@
   function displayDate(iso, options = { month: 'short', day: 'numeric' }) { return new Intl.DateTimeFormat('en', options).format(new Date(`${iso}T12:00:00`)); }
   function showToast(message) { toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2300); }
 
+  function transactionLabel(item) { if (item.description.trim()) return item.description.trim(); if (item.category.toLowerCase() === "loan" && item.counterparty.trim()) return "Loan · " + item.counterparty.trim(); return "No description"; }
+  function transactionDetails(item, withDate = true) { const parts = [item.category]; if (item.category.toLowerCase() === "loan" && item.counterparty.trim()) parts.push((item.type === "income" ? "From " : "To ") + item.counterparty.trim()); if (withDate) parts.push(displayDate(item.date)); return parts.join(" · "); }
   function render() {
     monthPicker.value = selectedMonth;
     const monthItems = monthTransactions();
@@ -61,6 +63,8 @@
     renderTransactions(list, $('#search-input').value);
     renderTransactions(allList, $('#all-search-input')?.value || '');
     renderTrend(monthItems);
+    renderCategoryPie(monthItems);
+    renderLoanActivity(monthItems);
     renderSelectedDate();
   }
 
@@ -89,13 +93,13 @@
   function renderTransactions(container, query = '') {
     if (!container) return;
     const normalized = query.trim().toLowerCase();
-    const filtered = monthTransactions().filter(item => (filterType === 'all' || item.type === filterType) && (!normalized || `${item.description} ${item.category} ${item.date}`.toLowerCase().includes(normalized))).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+    const filtered = monthTransactions().filter(item => (filterType === 'all' || item.type === filterType) && (!normalized || `${item.description} ${item.category} ${item.counterparty} ${item.date}`.toLowerCase().includes(normalized))).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
     if (!filtered.length) {
       const hasEntries = monthTransactions().length > 0;
       container.innerHTML = `<div class="empty-state"><strong>${normalized || filterType !== 'all' ? 'No matching transactions' : 'Nothing recorded this month yet'}</strong>${normalized || filterType !== 'all' ? 'Try another search or filter.' : 'Add your first income or expense to get started.'}</div>`;
       return;
     }
-    container.innerHTML = filtered.map(item => `<article class="transaction-row"><span class="transaction-mark ${item.type}" aria-hidden="true">${item.type === 'income' ? '↑' : '↓'}</span><div class="transaction-main"><div class="transaction-name">${escapeHTML(item.description)}</div><div class="transaction-meta">${escapeHTML(item.category)} · ${displayDate(item.date)}</div></div><div class="transaction-right"><span class="transaction-amount ${item.type}">${item.type === 'income' ? '+' : '−'}${formatMoney(item.amount)}</span><button class="delete-transaction" data-delete="${escapeHTML(item.id)}" aria-label="Delete ${escapeHTML(item.description)}">Delete</button></div></article>`).join('');
+    container.innerHTML = filtered.map(item => `<article class="transaction-row"><span class="transaction-mark ${item.type}" aria-hidden="true">${item.type === 'income' ? '↑' : '↓'}</span><div class="transaction-main"><div class="transaction-name">${escapeHTML(transactionLabel(item))}</div><div class="transaction-meta">${escapeHTML(transactionDetails(item))}</div></div><div class="transaction-right"><span class="transaction-amount ${item.type}">${item.type === 'income' ? '+' : '−'}${formatMoney(item.amount)}</span><button class="delete-transaction" data-delete="${escapeHTML(item.id)}" aria-label="Delete ${escapeHTML(transactionLabel(item))}">Delete</button></div></article>`).join('');
   }
 
   function renderSelectedDate() {
@@ -103,7 +107,34 @@
     const dateTotals = totals(dateItems);
     $('#selected-date-title').textContent = displayDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric' });
     $('#selected-date-summary').textContent = `${formatMoney(dateTotals.income)} income · ${formatMoney(dateTotals.expense)} expenses`;
-    $('#day-transactions').innerHTML = dateItems.length ? dateItems.map(item => `<article class="transaction-row"><span class="transaction-mark ${item.type}" aria-hidden="true">${item.type === 'income' ? '↑' : '↓'}</span><div class="transaction-main"><div class="transaction-name">${escapeHTML(item.description)}</div><div class="transaction-meta">${escapeHTML(item.category)}</div></div><div class="transaction-right"><span class="transaction-amount ${item.type}">${item.type === 'income' ? '+' : '−'}${formatMoney(item.amount)}</span><button class="delete-transaction" data-delete="${escapeHTML(item.id)}" aria-label="Delete ${escapeHTML(item.description)}">Delete</button></div></article>`).join('') : '<div class="empty-state">No transactions for this day.</div>';
+    $('#day-transactions').innerHTML = dateItems.length ? dateItems.map(item => `<article class="transaction-row"><span class="transaction-mark ${item.type}" aria-hidden="true">${item.type === 'income' ? '↑' : '↓'}</span><div class="transaction-main"><div class="transaction-name">${escapeHTML(transactionLabel(item))}</div><div class="transaction-meta">${escapeHTML(transactionDetails(item, false))}</div></div><div class="transaction-right"><span class="transaction-amount ${item.type}">${item.type === 'income' ? '+' : '−'}${formatMoney(item.amount)}</span><button class="delete-transaction" data-delete="${escapeHTML(item.id)}" aria-label="Delete ${escapeHTML(transactionLabel(item))}">Delete</button></div></article>`).join('') : '<div class="empty-state">No transactions for this day.</div>';
+  }
+
+  function renderCategoryPie(items) {
+    const groups = new Map();
+    items.filter(item => item.type === "expense").forEach(item => groups.set(item.category || "Other", (groups.get(item.category || "Other") || 0) + item.amount));
+    const entries = [...groups.entries()].sort((a, b) => b[1] - a[1]);
+    const total = entries.reduce((sum, entry) => sum + entry[1], 0);
+    const colors = ["#38c99a", "#60a5fa", "#f5b94c", "#d77caf", "#9b8af5", "#ff826e", "#a6ce63", "#41c1ce", "#e3a05b", "#aab7c4"];
+    $("#pie-total").textContent = formatMoney(total);
+    const stops = [];
+    let cumulative = 0;
+    entries.forEach((entry, index) => { const start = cumulative; cumulative += entry[1] / (total || 1) * 100; stops.push(colors[index % colors.length] + " " + start + "% " + cumulative + "%"); });
+    $("#category-pie").style.background = entries.length ? "conic-gradient(" + stops.join(", ") + ")" : "conic-gradient(var(--line) 0 100%)";
+    $("#category-pie").setAttribute("aria-label", entries.length ? "Expense categories. " + entries.map(entry => entry[0] + " " + formatMoney(entry[1])).join(", ") : "No expenses recorded this month");
+    $("#category-legend").innerHTML = entries.length ? entries.map((entry, index) => '<div class="category-legend-item"><i style="background:' + colors[index % colors.length] + '"></i><span>' + escapeHTML(entry[0]) + '</span><strong>' + formatMoney(entry[1]) + '</strong></div>').join("") : '<div class="empty-state">Add expenses to see the category chart.</div>';
+  }
+
+  function renderLoanActivity(items) {
+    const loans = items.filter(item => item.category.toLowerCase() === "loan").sort((a, b) => b.date.localeCompare(a.date));
+    const sums = totals(loans);
+    $("#loan-received").textContent = formatMoney(sums.income);
+    $("#loan-repaid").textContent = formatMoney(sums.expense);
+    $("#loan-activity").innerHTML = loans.length ? loans.slice(0, 5).map(item => {
+      const person = item.counterparty.trim() || "Name not recorded";
+      const relation = item.type === "income" ? "From " : "Paid to ";
+      return '<article class="transaction-row"><span class="transaction-mark ' + item.type + '" aria-hidden="true">' + (item.type === "income" ? "↑" : "↓") + '</span><div class="transaction-main"><div class="transaction-name">' + escapeHTML(transactionLabel(item)) + '</div><div class="transaction-meta">' + escapeHTML(relation + person) + ' · ' + displayDate(item.date) + '</div></div><div class="transaction-right"><span class="transaction-amount ' + item.type + '">' + (item.type === "income" ? "+" : "−") + formatMoney(item.amount) + '</span></div></article>';
+    }).join("") : '<div class="empty-state">No loan activity for this month.</div>';
   }
 
   function renderTrend(items) {
@@ -123,9 +154,12 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function syncTransactionFields() { const category = document.getElementById("transaction-category").value; const custom = document.getElementById("custom-category"); const customField = document.getElementById("custom-category-field"); const isOther = category === "Other"; customField.hidden = !isOther; custom.required = isOther; if (!isOther) custom.value = ""; const loanField = document.getElementById("loan-contact-field"); const isLoan = category === "Loan"; loanField.hidden = !isLoan; const contact = document.getElementById("loan-contact"); contact.required = isLoan; document.getElementById("loan-contact-label").textContent = document.getElementById("transaction-type").value === "income" ? "Who gave you this loan?" : "Who received this loan payment?"; }
+  document.getElementById("transaction-category").addEventListener("change", syncTransactionFields);
   function openDialog(date = selectedDate) {
     $('#transaction-date').value = date;
     $('#transaction-form').reset();
+    syncTransactionFields();
     $('#transaction-date').value = date;
     $('#transaction-type').value = 'expense';
     $$('.type-option').forEach(button => button.classList.toggle('selected', button.dataset.type === 'expense'));
@@ -144,7 +178,7 @@
     const deleteButton = event.target.closest('[data-delete]');
     if (deleteButton) { const item = transactions.find(transaction => transaction.id === deleteButton.dataset.delete); if (item && window.confirm(`Delete “${item.description}”?`)) { transactions = transactions.filter(transaction => transaction.id !== item.id); save(); render(); showToast('Transaction deleted'); } }
     const typeButton = event.target.closest('.type-option');
-    if (typeButton) { $('#transaction-type').value = typeButton.dataset.type; $$('.type-option').forEach(button => button.classList.toggle('selected', button === typeButton)); }
+    if (typeButton) { $('#transaction-type').value = typeButton.dataset.type; $$('.type-option').forEach(button => button.classList.toggle('selected', button === typeButton)); syncTransactionFields(); }
     const calcButton = event.target.closest('[data-key]');
     if (calcButton) handleCalculator(calcButton.dataset.key);
   });
@@ -167,14 +201,14 @@
     event.preventDefault();
     const description = $('#description').value.trim();
     const amount = Number($('#transaction-amount').value);
-    if (!description || !Number.isFinite(amount) || amount <= 0) { showToast('Enter a description and amount above zero'); return; }
-    const item = { id: makeId(), description, amount: Math.round(amount * 100) / 100, type: $('#transaction-type').value, category: $('#transaction-category').value, date: $('#transaction-date').value };
+    if (!Number.isFinite(amount) || amount <= 0) { showToast('Enter an amount above zero'); return; }
+    const item = { id: makeId(), description, amount: Math.round(amount * 100) / 100, type: $('#transaction-type').value, category: $('#transaction-category').value === 'Other' ? $('#custom-category').value.trim() : $('#transaction-category').value, counterparty: $('#transaction-category').value === 'Loan' ? $('#loan-contact').value.trim() : '', date: $('#transaction-date').value };
     transactions.push(item); selectedMonth = item.date.slice(0, 7); selectedDate = item.date; save(); render(); closeDialog(); showToast(`${item.type === 'income' ? 'Income' : 'Expense'} saved`);
   });
   $('#export-csv').addEventListener('click', () => {
     const items = monthTransactions().sort((a, b) => a.date.localeCompare(b.date));
     if (!items.length) { showToast('No transactions to export for this month'); return; }
-    const csv = [['Date', 'Type', 'Description', 'Category', 'Amount'], ...items.map(item => [item.date, item.type, item.description, item.category, item.amount])].map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const csv = [['Date', 'Type', 'Description', 'Category', 'Person', 'Amount'], ...items.map(item => [item.date, item.type, item.description, item.category, item.counterparty, item.amount])].map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const link = Object.assign(document.createElement('a'), { href: url, download: `spendwise-${selectedMonth}.csv` }); link.click(); URL.revokeObjectURL(url); showToast('Monthly CSV downloaded');
   });
   document.addEventListener('keydown', event => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setView('transactions'); $('#all-search-input').focus(); } });
@@ -208,4 +242,11 @@
   $('#today-label').textContent = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(now).toUpperCase();
   render();
 })();
+
+
+
+
+
+
+
 

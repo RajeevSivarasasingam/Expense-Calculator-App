@@ -16,7 +16,9 @@ Your records are stored in this browser on this device using local storage. Use 
 - Calendar markers and a selected-day transaction summary
 - Monthly income, expenses, remaining balance, and spending rate
 - Search and filter transactions by income or expense
-- Daily period chart and CSV export
+- Income and expense period chart, expense category pie chart, and CSV export
+- Loan tracking with lender or recipient names and received/repaid totals
+- High-contrast dark theme
 - Everyday calculator and monthly spending check
 - Responsive layout for desktop and mobile
 - Reads and upgrades transactions saved by the original simple tracker
@@ -28,3 +30,4 @@ The `client/` and `server/` folders contain the earlier React and Node.js/MongoD
 ## Privacy and backup
 
 SpendWise does not send transaction records to a server. Browser data can be lost if you clear this site's/browser storage or switch devices. Export CSV regularly if you want a separate backup.
+
