@@ -30,7 +30,10 @@
       });
     } catch { return []; }
   }
-  function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions)); }
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions)); return true; }
+    catch { return false; }
+  }
   function makeId() { return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`; }
   function formatMoney(amount) { return new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount); }
   function monthTransactions(month = selectedMonth) { return transactions.filter(item => item.date.slice(0, 7) === month); }
@@ -167,7 +170,8 @@
     const row = template.content.firstElementChild;
     $('#entry-list').append(row);
     syncEntryRows();
-    $('[data-entry-description]', row).focus();
+    if (window.matchMedia('(max-width: 700px)').matches) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    else $('[data-entry-description]', row).focus();
   }
   function resetEntryRows() {
     $('#entry-list').innerHTML = entryRowMarkup();
@@ -176,16 +180,31 @@
   function syncTransactionFields() { const category = document.getElementById("transaction-category").value; const custom = document.getElementById("custom-category"); const customField = document.getElementById("custom-category-field"); const isOther = category === "Other"; customField.hidden = !isOther; custom.required = isOther; if (!isOther) custom.value = ""; const loanField = document.getElementById("loan-contact-field"); const isLoan = category === "Loan"; loanField.hidden = !isLoan; const contact = document.getElementById("loan-contact"); contact.required = isLoan; document.getElementById("loan-contact-label").textContent = document.getElementById("transaction-type").value === "income" ? "Who gave you this loan?" : "Who received this loan payment?"; }
   document.getElementById("transaction-category").addEventListener("change", syncTransactionFields);
   function openDialog(date = selectedDate) {
-    $('#transaction-date').value = date;
     $('#transaction-form').reset();
-    syncTransactionFields();
+    resetEntryRows();
     $('#transaction-date').value = date;
     $('#transaction-type').value = 'expense';
+    syncTransactionFields();
+    $('#transaction-error').hidden = true;
     $$('.type-option').forEach(button => button.classList.toggle('selected', button.dataset.type === 'expense'));
-    $('#transaction-dialog').showModal();
-    setTimeout(() => $('[data-entry-description]').focus(), 0);
+    const dialog = $('#transaction-dialog');
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else { dialog.setAttribute('open', ''); dialog.classList.add('dialog-fallback'); }
+    document.body.classList.add('dialog-open');
+    if (!window.matchMedia('(max-width: 700px)').matches) setTimeout(() => $('[data-entry-description]').focus(), 0);
   }
-  function closeDialog() { $('#transaction-dialog').close(); }
+  function closeDialog() {
+    const dialog = $('#transaction-dialog');
+    if (typeof dialog.close === 'function') dialog.close();
+    else { dialog.removeAttribute('open'); dialog.classList.remove('dialog-fallback'); }
+    document.body.classList.remove('dialog-open');
+  }
+  function showTransactionError(message) {
+    const error = $('#transaction-error');
+    error.textContent = message;
+    error.hidden = false;
+    error.scrollIntoView({ block: 'nearest' });
+  }
 
   document.addEventListener('click', event => {
     const viewButton = event.target.closest('[data-view]');
@@ -195,7 +214,7 @@
     const calendarDay = event.target.closest('.calendar-day');
     if (calendarDay) { selectedDate = calendarDay.dataset.date; const selectedMonthOfDay = selectedDate.slice(0, 7); if (selectedMonthOfDay !== selectedMonth) { selectedMonth = selectedMonthOfDay; render(); } else render(); if (calendarDay.closest('#calendar-grid-full')) $('#selected-date-title').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
     const deleteButton = event.target.closest('[data-delete]');
-    if (deleteButton) { const item = transactions.find(transaction => transaction.id === deleteButton.dataset.delete); if (item && window.confirm(`Delete “${item.description}”?`)) { transactions = transactions.filter(transaction => transaction.id !== item.id); save(); render(); showToast('Transaction deleted'); } }
+    if (deleteButton) { const item = transactions.find(transaction => transaction.id === deleteButton.dataset.delete); if (item && window.confirm(`Delete “${item.description}”?`)) { const previous = transactions; transactions = transactions.filter(transaction => transaction.id !== item.id); if (!save()) { transactions = previous; showToast('Could not save changes to browser storage'); return; } render(); showToast('Transaction deleted'); } }
     const removeEntryButton = event.target.closest('[data-remove-entry]');
     if (removeEntryButton) { const rows = $$('.entry-row', $('#entry-list')); if (rows.length > 1) { removeEntryButton.closest('.entry-row').remove(); syncEntryRows(); } }
     const typeButton = event.target.closest('.type-option');
@@ -218,6 +237,8 @@
   $('#close-dialog').addEventListener('click', closeDialog);
   $('#cancel-dialog').addEventListener('click', closeDialog);
   $('#transaction-dialog').addEventListener('click', event => { if (event.target === $('#transaction-dialog')) closeDialog(); });
+  $('#transaction-dialog').addEventListener('close', () => document.body.classList.remove('dialog-open'));
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && $('#transaction-dialog').classList.contains('dialog-fallback') && $('#transaction-dialog').hasAttribute('open')) closeDialog(); });
   $('#add-entry').addEventListener('click', addEntryRow);
   syncEntryRows();
   $('#transaction-form').addEventListener('submit', event => {
@@ -232,7 +253,12 @@
     const counterparty = category === 'Loan' ? $('#loan-contact').value.trim() : '';
     const date = $('#transaction-date').value;
     entries.forEach(entry => transactions.push({ id: makeId(), description: entry.description, amount: Math.round(entry.amount * 100) / 100, type, category, counterparty, date }));
-    selectedMonth = date.slice(0, 7); selectedDate = date; save(); render(); closeDialog(); showToast(entries.length === 1 ? (type === 'income' ? 'Income' : 'Expense') + ' saved' : entries.length + ' transactions saved');
+    if (!save()) {
+      transactions.splice(transactions.length - entries.length, entries.length);
+      showTransactionError('Could not save to browser storage. Check your browser storage settings and try again.');
+      return;
+    }
+    selectedMonth = date.slice(0, 7); selectedDate = date; render(); closeDialog(); showToast(entries.length === 1 ? (type === 'income' ? 'Income' : 'Expense') + ' saved' : entries.length + ' transactions saved');
   });
   $('#export-csv').addEventListener('click', () => {
     const items = monthTransactions().sort((a, b) => a.date.localeCompare(b.date));
@@ -271,6 +297,8 @@
   $('#today-label').textContent = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(now).toUpperCase();
   render();
 })();
+
+
 
 
 

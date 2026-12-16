@@ -148,3 +148,31 @@ body{background:var(--bg);color:var(--ink)}
 .remove-entry:hover:not(:disabled){background:#482c31}
 .remove-entry:disabled{opacity:.3;cursor:not-allowed}
 @media(max-width:480px){.entry-row{grid-template-columns:minmax(0,1fr) 102px 32px;gap:6px;padding:8px}.entry-row input{font-size:12px}.batch-heading span{max-width:190px}}
+/* Mobile transaction controls */
+.add-entry-button{width:100%;min-height:42px;margin:0 0 15px;border-style:dashed;font-size:14px;color:#a7efce}
+.transaction-error{color:#ffb3a9;background:#3c262b;border:1px solid #71444a;border-radius:8px;padding:10px;margin:10px 0;font-size:14px}
+.transaction-error[hidden]{display:none}
+body.dialog-open{overflow:hidden}
+@media(max-width:700px){
+  .topbar{height:72px}
+  .top-add{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:6;min-height:48px;min-width:0;padding:0 17px;font-size:15px;gap:7px;border:1px solid #54c998;box-shadow:0 5px 18px #0008}
+  .top-add .add-icon{font-size:22px;line-height:1}
+  .top-add .add-label{display:inline}
+  .main-content{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  .sidebar{height:calc(66px + env(safe-area-inset-bottom,0px));padding-bottom:calc(5px + env(safe-area-inset-bottom,0px))}
+  .transaction-dialog{position:fixed;inset:0;margin:auto;width:calc(100% - 24px);max-width:470px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+  .transaction-dialog form{padding:18px}
+  .entry-list{max-height:none;overflow:visible;padding-right:0}
+  .entry-row{grid-template-columns:minmax(0,1fr) 44px;gap:8px;padding:10px}
+  .entry-description-field{grid-column:1 / -1}
+  .entry-amount-field{grid-column:1}
+  .entry-row label{font-size:13px}
+  .entry-row input,.form-field input,.form-field select{font-size:16px;height:44px}
+  .remove-entry{width:44px;height:44px}
+  .batch-heading span{font-size:12px;max-width:none}
+  .batch-heading strong{font-size:15px}
+  .dialog-actions .button{min-height:44px;font-size:14px}
+}
+.transaction-dialog:not([open]){display:none}
+.transaction-dialog.dialog-fallback[open]{position:fixed;inset:0;margin:auto;z-index:100;max-height:90vh;overflow:auto;box-shadow:0 0 0 100vmax #0009}
+@media(max-width:700px){.top-add .add-icon{display:inline}}
